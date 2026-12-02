@@ -164,36 +164,72 @@ void bacaPengaturan() {
   }
 }
 
+
 // ================= BACA SENSOR =================
 void bacaSensor() {
+
+  // ---------- MEMBACA DHT11 ----------
   float h = dht.readHumidity();
 
-  if (!isnan(h)) {
+  if (!isnan(h) && h >= 0 && h <= 100) {
     humDHT = h;
+
+    Serial.print("Kelembapan DHT11: ");
+    Serial.print(humDHT);
+    Serial.println(" %");
+  } else {
+    humDHT = NAN;
+
+    Serial.println("ERROR: Pembacaan DHT11 gagal!");
   }
+
+  // ---------- MEMERIKSA DS18B20 ----------
+  int jumlahSensorAir = sensorAir.getDeviceCount();
+
+  sensorAirTerdeteksi = (jumlahSensorAir > 0);
 
   if (sensorAirTerdeteksi) {
+
     sensorAir.requestTemperatures();
-    suhuAir = sensorAir.getTempCByIndex(0);
+
+    float hasilSuhu = sensorAir.getTempCByIndex(0);
+
+    if (hasilSuhu != DEVICE_DISCONNECTED_C &&
+        isfinite(hasilSuhu) &&
+        hasilSuhu >= -55.0 &&
+        hasilSuhu <= 125.0) {
+
+      suhuAir = hasilSuhu;
+
+      Serial.print("Suhu Air DS18B20: ");
+      Serial.print(suhuAir);
+      Serial.println(" C");
+
+    } else {
+
+      suhuAir = DEVICE_DISCONNECTED_C;
+
+      sensorAirTerdeteksi = false;
+
+      Serial.println("ERROR: Pembacaan DS18B20 gagal!");
+    }
+
   } else {
+
     suhuAir = DEVICE_DISCONNECTED_C;
+
+    Serial.println("ERROR: DS18B20 tidak terdeteksi!");
   }
 
-  Serial.println("====== DATA SENSOR ======");
-
-  Serial.print("Kelembapan Pakan: ");
-  Serial.println(humDHT);
-
-  Serial.print("Suhu Air: ");
-  Serial.println(suhuAir);
-
+  // ---------- MENAMPILKAN WAKTU RTC ----------
   DateTime now = rtc.now();
 
-  Serial.print("Jam: ");
+  Serial.print("Jam RTC: ");
   Serial.println(formatWaktu(now.hour(), now.minute()));
 
   Serial.println("=========================");
 }
+
 
 // ================= MULAI MEMBERI PAKAN =================
 void mulaiPakan(String sumber) {
@@ -878,10 +914,11 @@ Serial.println(waktuAwal.second());
   // DS18B20
   sensorAir.begin();
   sensorAir.setResolution(10);
+  sensorAir.setWaitForConversion(true);
 
-  sensorAirTerdeteksi = sensorAir.getDeviceCount() > 0;
+  Serial.println("DS18B20 berhasil diinisialisasi.");
 
-  Serial.print("Jumlah DS18B20: ");
+  Serial.print("Jumlah DS18B20 saat awal: ");
   Serial.println(sensorAir.getDeviceCount());
 
   // Servo
